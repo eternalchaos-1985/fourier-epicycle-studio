@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fourier Epicycle &amp; FFT Drawing Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top progress bar matching the reference aesthetic -->
+  <div class="top-progress-track">
+    <div class="top-progress-fill" id="topProgressFill"></div>
+  </div>
+
+  <!-- Mathematical Equations Overlay (Top-Left, matching the reference image) -->
+  <div class="math-overlay" id="mathOverlay">
+    <div class="math-equation" id="eqX">
+      <span>x<sub>N</sub>(t) <span class="roman">=</span></span>
+      <span class="sum-block">
+        <span class="sum-top">N</span>
+        <span class="sum-symbol">&sum;</span>
+        <span class="sum-bot">k<span class="roman">=</span>1</span>
+      </span>
+      <span>(a<sub>k</sub><span class="roman">cos</span> kt <span class="roman">+</span> b<sub>k</sub><span class="roman">sin</span> kt)</span>
+    </div>
+    <div class="math-equation" id="eqY">
+      <span>y<sub>N</sub>(t) <span class="roman">=</span></span>
+      <span class="sum-block">
+        <span class="sum-top">N</span>
+        <span class="sum-symbol">&sum;</span>
+        <span class="sum-bot">k<span class="roman">=</span>1</span>
+      </span>
+      <span>(c<sub>k</sub><span class="roman">cos</span> kt <span class="roman">+</span> d<sub>k</sub><span class="roman">sin</span> kt)</span>
+    </div>
+  </div>
+
+  <!-- Philosophy of Physics Header Watermark (Top-Right) -->
+  <div class="brand-watermark" id="brandWatermark">
+    <div class="brand-text">PHILOSOPHY<br/>OF PHYSICS</div>
+    <div class="brand-phi">&Phi;</div>
+  </div>
+
+  <!-- Bottom Live N & Approximation Error Readout -->
+  <div class="bottom-telemetry" id="bottomTelemetry">
+    <div class="telemetry-n">N = <span class="n-val" id="telemetryN">1536</span></div>
+    <div class="telemetry-err">approximation error = <span id="telemetryErr">0.95%</span></div>
+  </div>
+
+  <!-- Freehand Drawing Floating Banner -->
+  <div class="draw-mode-banner hidden" id="drawModeBanner">
+    <div class="pulse-dot"></div>
+    <span style="font-size: 0.84rem; font-weight: 600;">
+      Freehand Draw Mode: Sketch one or more strokes on the canvas
+    </span>
+    <button class="btn primary" id="finishDrawBtn" style="flex:0 0 auto; padding: 6px 14px;">Compute FFT &amp; Animate</button>
+    <button class="btn" id="clearDrawBtn" style="flex:0 0 auto; padding: 6px 12px;">Clear</button>
+    <button class="btn" id="cancelDrawBtn" style="flex:0 0 auto; padding: 6px 12px;">Cancel</button>
+  </div>
+
+  <!-- Fullscreen Interactive Canvas -->
+  <canvas id="stageCanvas"></canvas>
+
+  <!-- Collapse / Expand Studio Controls Button -->
+  <button class="drawer-toggle-btn" id="drawerToggleBtn" title="Toggle Controls Panel">
+    <span id="drawerToggleLabel">Hide Panel</span>
+  </button>
+
+  <!-- Right Studio Control Drawer -->
+  <aside class="control-drawer" id="controlDrawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-title">FOURIER FFT STUDIO</div>
+        <div class="drawer-subtitle">Dual Orthogonal &amp; Complex Epicycles</div>
+      </div>
+    </div>
+
+    <div class="drawer-tabs">
+      <button class="tab-btn active" data-tab="tabPresets">Presets &amp; Anim</button>
+      <button class="tab-btn" data-tab="tabManual">Manual Inputs</button>
+      <button class="tab-btn" data-tab="tabSpectrum">FFT Spectrum</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- TAB 1: PRESETS & ANIMATION CONTROLS -->
+      <div class="tab-pane active" id="tabPresets">
+        <div class="control-section">
+          <div class="section-label">
+            <span>Preset Templates</span>
+            <span id="activePresetBadge" style="color: var(--text-muted); font-weight:400; text-transform:none;">Ornate Dragonfly</span>
+          </div>
+          <div class="preset-grid" id="presetGrid"></div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">
+            <span>Harmonic Order (N)</span>
+            <span class="slider-val" id="nSliderReadout">1536 / 2048</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="nSlider" min="1" max="2048" value="1536" />
+          </div>
+          <div class="quick-n-chips" id="quickNChips">
+            <button class="chip" data-n="3">N=3</button>
+            <button class="chip" data-n="12">N=12</button>
+            <button class="chip" data-n="48">N=48</button>
+            <button class="chip" data-n="192">N=192</button>
+            <button class="chip" data-n="512">N=512</button>
+            <button class="chip active" data-n="1536">N=1536</button>
+            <button class="chip" data-n="2048">N=2048</button>
+          </div>
+          <div class="btn-row" style="margin-top: 4px;">
+            <button class="btn" id="autoSweepBtn" title="Automatically sweep N from 1 up to 2048">Auto-Climb N (1 &rarr; 2048)</button>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label"><span>Playback &amp; Epicycle Mode</span></div>
+          <div class="btn-row">
+            <button class="btn primary" id="playPauseBtn">Pause</button>
+            <button class="btn" id="restartCycleBtn">Restart Trace</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn active-toggle" id="modeOrthogonalBtn" title="Top X(t) + Left Y(t) Epicycles like reference">Dual Orthogonal (X &amp; Y)</button>
+            <button class="btn" id="modeComplexBtn" title="Single 2D Complex Epicycle chain at pen tip">Complex 2D Chain</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Animation Speed</span>
+              <span class="slider-val" id="speedReadout">1.0x</span>
+            </div>
+            <input type="range" id="speedSlider" min="0.1" max="3.0" step="0.05" value="1.0" />
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label"><span>Display &amp; Aesthetics</span></div>
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Ghost Reference Silhouette</span>
+              <span class="slider-val" id="ghostOpacityReadout">38%</span>
+            </div>
+            <input type="range" id="ghostOpacitySlider" min="0" max="100" value="38" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Epicycle Circles Opacity</span>
+              <span class="slider-val" id="epicycleOpacityReadout">85%</span>
+            </div>
+            <input type="range" id="epicycleOpacitySlider" min="5" max="100" value="85" />
+          </div>
+          <div class="checkbox-row">
+            <label for="sortByRadiusChk">Sort Epicycles by Amplitude</label>
+            <input type="checkbox" id="sortByRadiusChk" checked />
+          </div>
+          <div class="checkbox-row">
+            <label for="showFullClosedChk">Show Complete N-Approximation Loop</label>
+            <input type="checkbox" id="showFullClosedChk" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MANUAL INPUTS (Freehand, Image/SVG Upload, Parametric Equations) -->
+      <div class="tab-pane" id="tabManual">
+        <div class="control-section">
+          <div class="section-label"><span>1. Freehand Canvas Sketch</span></div>
+          <p style="font-size: 0.74rem; color: var(--text-muted); line-height: 1.35;">
+            Draw any continuous curve or multi-stroke illustration directly on the stage. Multi-stroke sketches are automatically stitched into a single closed Fourier tour.
+          </p>
+          <button class="btn primary" id="startFreehandBtn">Start Freehand Drawing on Canvas</button>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label"><span>2. Parametric Equations x(t), y(t)</span></div>
+          <p style="font-size: 0.72rem; color: var(--text-muted);">
+            For <code>t &isin; [0, 2&pi;]</code> using <code>sin, cos, exp, pow, PI</code>:
+          </p>
+          <div class="quick-n-chips" id="parametricPresetChips"></div>
+          <div>
+            <label style="font-size: 0.72rem; color: var(--text-muted);">x(t) =</label>
+            <input type="text" class="input-field" id="paramXInput" value="5 * cos(t) - 3 * cos(5 * t)" />
+          </div>
+          <div>
+            <label style="font-size: 0.72rem; color: var(--text-muted);">y(t) =</label>
+            <input type="text" class="input-field" id="paramYInput" value="5 * sin(t) - 3 * sin(5 * t)" />
+          </div>
+          <button class="btn" id="applyParametricBtn">Synthesize &amp; Run FFT</button>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label"><span>3. Upload Image or Paste SVG Path</span></div>
+          <p style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.35;">
+            Upload any PNG/JPG/SVG silhouette or line-art image for automatic Sobel contour extraction, or paste an SVG <code>d="M..."</code> path below:
+          </p>
+          <input type="file" id="imageUploadInput" accept="image/*,.svg" class="input-field" />
+          <textarea class="textarea-field" id="svgPathTextarea" rows="3" placeholder='Paste SVG <path d="M 10 10 C 40 20..."/> or d attribute here'></textarea>
+          <button class="btn" id="applySvgPathBtn">Convert SVG Path to FFT</button>
+          <div class="status-msg" id="manualStatusMsg"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: INTERACTIVE FFT SPECTRUM & MANUAL HARMONIC SYNTHESIZER -->
+      <div class="tab-pane" id="tabSpectrum">
+        <div class="control-section">
+          <div class="section-label">
+            <span>FFT Amplitude Spectrum (Click to Inspect k)</span>
+            <span class="slider-val" id="selectedHarmonicBadge">k = 1</span>
+          </div>
+          <canvas id="spectrumCanvas" width="320" height="118"></canvas>
+          <p style="font-size: 0.7rem; color: var(--text-muted);">
+            White bars = X amplitude <span style="color:#fff;">&radic;(a<sub>k</sub>&sup2;+b<sub>k</sub>&sup2;)</span> &bull;
+            Copper bars = Y amplitude <span style="color:var(--accent-copper);">&radic;(c<sub>k</sub>&sup2;+d<sub>k</sub>&sup2;)</span>
+          </p>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">
+            <span>Manual Coefficient Tweaker</span>
+            <span class="slider-val" id="coeffEditKLabel">Harmonic k = 1</span>
+          </div>
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>Select Harmonic Frequency (k)</span>
+              <span class="slider-val" id="editKVal">1</span>
+            </div>
+            <input type="range" id="editKSlider" min="1" max="64" value="1" />
+          </div>
+
+          <div class="harmonic-editor-box">
+            <div class="slider-row">
+              <div class="slider-header"><span>a<sub>k</sub> (X cos)</span><span class="slider-val" id="akVal">0.00</span></div>
+              <input type="range" id="akSlider" min="-1.2" max="1.2" step="0.01" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>b<sub>k</sub> (X sin)</span><span class="slider-val" id="bkVal">0.00</span></div>
+              <input type="range" id="bkSlider" min="-1.2" max="1.2" step="0.01" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>c<sub>k</sub> (Y cos)</span><span class="slider-val" id="ckVal">0.00</span></div>
+              <input type="range" id="ckSlider" min="-1.2" max="1.2" step="0.01" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-header"><span>d<sub>k</sub> (Y sin)</span><span class="slider-val" id="dkVal">0.00</span></div>
+              <input type="range" id="dkSlider" min="-1.2" max="1.2" step="0.01" value="0" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn" id="zeroAllButFirstBtn" title="Start from a pure circle and build up harmonics manually">Reset to Pure Circle (k=1)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script src="bundle.js"></script>
+</body>
+</html>
